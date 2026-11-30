@@ -40,3 +40,11 @@ demo: certs
 # Run the four demo beats over Poppy without voice (needs `just demo` running)
 smoke:
     uv run python scripts/smoke.py
+
+# Standalone stdio MCP bridge (keep Skyline and Wren's identity endpoints running)
+mcp:
+    uv run python -m concierge.mcp_server
+
+# Exercise tool discovery, sign-in and booking approvals through a real MCP client
+mcp-smoke:
+    uv run python scripts/mcp_smoke.py

@@ -14,8 +14,7 @@ import gradbot
 import httpx
 import pydantic
 
-from concierge import agent
-from poppy.agent import PoppyClient
+from concierge import agent, mcp_client
 
 # TTS model for Wren and for typed messages. gradbot reads this env var for each TTS stream.
 # Defaults to the Gradium TTS public beta (Nov 2026). Set it to "default" for the current model.
@@ -76,14 +75,17 @@ async def say(body: Say):
 
 @app.websocket("/ws/chat")
 async def websocket_chat(websocket: fastapi.WebSocket):
-    async def log(entry: dict) -> None:
+    async def event(message: dict) -> None:
+        if message.get("type") == "company":
+            # Register before the browser can send its first typed turn.
+            state.company = message
+            CALLS[state.sid] = state
         try:
-            await websocket.send_json({"type": "poppy_log", **entry})
+            await websocket.send_json(message)
         except Exception:
             pass
 
-    state = agent.CallState(client=PoppyClient(agent.IDENTITY, log))
-    CALLS[state.client.sid] = state
+    state = agent.CallState()
 
     def pick_voice(msg: dict) -> None:
         if msg.get("voice_id") in agent.VOICE_IDS:
@@ -92,6 +94,7 @@ async def websocket_chat(websocket: fastapi.WebSocket):
     async def on_start(msg: dict) -> gradbot.SessionConfig:
         pick_voice(msg)
         await agent.start(state, websocket)
+        CALLS[state.sid] = state
         # A call started by typing skips the greeting so the first message isn't cut off.
         return agent.make_config(state, speaks_first=msg.get("speaks_first", True))
 
@@ -100,18 +103,17 @@ async def websocket_chat(websocket: fastapi.WebSocket):
         return agent.make_config(state, speaks_first=False)
 
     try:
-        await gradbot.websocket.handle_session(
-            websocket,
-            config=CONFIG,
-            on_start=on_start,
-            on_config=on_config,
-            on_tool_call=lambda *a: agent.on_tool_call(state, *a),
-        )
+        async with mcp_client.connect(event) as session:
+            state.mcp = session
+            await gradbot.websocket.handle_session(
+                websocket,
+                config=CONFIG,
+                on_start=on_start,
+                on_config=on_config,
+                on_tool_call=lambda *a: agent.on_tool_call(state, *a),
+            )
     finally:
-        CALLS.pop(state.client.sid, None)
-        if state.sign_in_task:
-            state.sign_in_task.cancel()
-        await state.client.close()
+        CALLS.pop(state.sid, None)
 
 
 gradbot.routes.setup(app, config=CONFIG, static_dir=STATIC)

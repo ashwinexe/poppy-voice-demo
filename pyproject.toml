@@ -11,6 +11,7 @@ dependencies = [
     "cryptography",
     "certifi",
     "python-multipart",
+    "mcp>=1.25,<2",
 ]
 
 [tool.uv]
