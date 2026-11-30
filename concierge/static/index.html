@@ -554,7 +554,7 @@ function quiet() {
 }
 
 // ---- What Skyline sees -----------------------------------------------------
-const CUSTOM = new Set(['company', 'poppy_log', 'flights', 'bookings', 'sign_in', 'approval']);
+const CUSTOM = new Set(['company', 'poppy_log', 'mcp_log', 'flights', 'bookings', 'sign_in', 'approval']);
 let company = null, myFlight = null, lastFlights = null;
 const day = (d) => new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const money = (a) => { const n = Number(a); return Number.isFinite(n) ? n.toFixed(2) : String(a ?? ''); };
@@ -575,6 +575,7 @@ function handleCustom(msg) {
         msg.excluded.map((t) => `<li>${esc(t.task)}${t.alternative ? `<span>${esc(t.alternative.instructions)}</span>` : ''}</li>`).join('')}</ul></div>`;
       break;
     case 'poppy_log': addWire(msg); break;
+    case 'mcp_log': addWire({ ...msg, method: 'MCP', url: 'mcp://skyline/' + msg.method, note: msg.note }); break;
     case 'flights': lastFlights = msg.flights; renderFlights(); break;
     case 'bookings': myFlight = msg.bookings[0]; renderFlights(); break;
     case 'sign_in': renderSignIn(msg); break;
